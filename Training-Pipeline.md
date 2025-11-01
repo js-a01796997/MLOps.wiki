@@ -6,6 +6,7 @@
 2. Data Splitting - src/DataSplit.py
 3. Model Training - src/train_models.py
 4. Model Registry - src/model_registry.py
+5. Testing - tests/test_data_cleaning.py
 
 ## Quick Commands
 
@@ -21,6 +22,10 @@ python src/run_pipeline.py --models ridge_regression lasso_regression
 
 # DVC pipeline
 dvc repro
+
+# Run tests
+uv run pytest tests/ -v
+dvc repro test
 ```
 
 ## Adding New Models
@@ -63,6 +68,15 @@ Output: `data/processed/bike_sharing_cleaned.csv`
 - 70% train / 15% valid / 15% test split
 
 Output: `data/processed/{train,valid,test}.csv`
+
+### Testing (`tests/test_data_cleaning.py`)
+- Validates missing value handling
+- Checks data type conversions
+- Enforces business logic: casual + registered = cnt
+- Tests inconsistent count corrections
+- Validates negative value handling
+
+Run with: `uv run pytest tests/ -v` or `dvc repro test`
 
 ### Training (`src/train_models.py`)
 - Loads models from config
