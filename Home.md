@@ -57,6 +57,13 @@ python src/run_pipeline.py --models ridge_regression lasso_regression
 dvc repro
 ```
 
+**Run tests:**
+```bash
+uv run pytest tests/ -v
+# Or through DVC
+dvc repro test
+```
+
 ## Project Structure
 
 ```
@@ -68,6 +75,8 @@ MLOps/
 │   ├── DataSplit.py           # Train/valid/test split
 │   ├── train_models.py        # Model training
 │   └── model_registry.py      # Registry management
+├── tests/
+│   └── test_data_cleaning.py  # Automated tests
 ├── data/
 │   ├── raw/                   # Original data (DVC tracked)
 │   └── processed/             # Processed data (DVC tracked)
@@ -82,6 +91,7 @@ MLOps/
 2. **Data Splitting** - One-hot encoding, scaling, 70/15/15 split
 3. **Model Training** - GridSearch or RandomSearch with MLflow tracking
 4. **Model Registry** - Version and promote models
+5. **Testing** - Automated tests for data quality and business logic validation
 
 ## Configuration
 
@@ -207,6 +217,8 @@ dvc repro -f    # Force rerun
 - **[MLflow Setup](MLflow-Setup)** - Detailed MLflow configuration and registry usage
 - **[Training Pipeline](Training-Pipeline)** - Complete pipeline documentation
 - **[Hyperparameter Search](Hyperparameter-Search)** - Grid vs Random search guide
+- **[Testing](Testing)** - Automated testing and validation guide
+- **[Dataset](Dataset)** - Dataset description and schema
 
 ## Current Models
 
@@ -216,7 +228,3 @@ dvc repro -f    # Force rerun
 - ElasticNet
 
 All use 5-fold cross-validation. Ridge, Lasso, and ElasticNet use RandomizedSearchCV for efficiency.
-
-## Contact
-
-For questions or issues, check the wiki pages above or ask in the team chat.
