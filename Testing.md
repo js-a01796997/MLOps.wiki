@@ -2,28 +2,51 @@
 
 ## Overview
 
-The project includes automated testing integrated with DVC to ensure data quality and pipeline reliability.
+The project includes comprehensive automated testing integrated with DVC to ensure data quality, pipeline reliability, and API correctness. Tests are organized into unit tests, integration tests, and API tests.
 
 ## Test Structure
 
 ```
 tests/
 ├── __init__.py
-└── test_data_cleaning.py    # Data cleaning validation tests
+├── test_data_cleaning.py          # Unit tests: Data cleaning validation
+├── test_data_split.py              # Unit tests: Data splitting and preprocessing
+├── test_clean_utils.py             # Unit tests: Utility functions
+├── test_imports.py                 # Unit tests: Import smoke tests
+├── test_pipeline_integration.py    # Integration tests: End-to-end pipeline
+└── test_api.py                     # API tests: FastAPI endpoints
 ```
 
 ## Running Tests
 
+### Quick Command
+```bash
+# Run all tests with a single command
+pytest -q
+```
+
 ### Standalone Testing
 ```bash
-# Run all tests
+# Run all tests with verbose output
 uv run pytest tests/ -v
+
+# Run all tests quietly (less output)
+uv run pytest tests/ -q
 
 # Run specific test file
 uv run pytest tests/test_data_cleaning.py -v
 
 # Run specific test function
 uv run pytest tests/test_data_cleaning.py::test_casual_plus_registered_equals_cnt -v
+
+# Run tests by marker (category)
+uv run pytest -m unit           # Run only unit tests
+uv run pytest -m integration    # Run only integration tests
+uv run pytest -m api            # Run only API tests
+
+# Run tests matching a pattern
+uv run pytest -k "split"        # Run tests with 'split' in name
+uv run pytest -k "not slow"     # Skip slow tests
 ```
 
 ### DVC Integration
@@ -37,35 +60,65 @@ uv run dvc repro
 
 ## Current Test Coverage
 
-### Data Validation Tests
+### Unit Tests
 
-**test_missing_values_are_handled()**
-- Validates that None values are properly converted to NaN
-- Ensures missing data is handled gracefully
+#### Data Cleaning Tests (`test_data_cleaning.py`)
+- **test_missing_values_are_handled()**: Validates None → NaN conversion
+- **test_non_numeric_values_converted_to_nan()**: Tests invalid string handling
+- **test_data_types_after_conversion()**: Verifies type consistency
+- **test_casual_plus_registered_equals_cnt()**: Validates count relationships
+- **test_inconsistent_counts_are_fixed()**: Tests inconsistency correction
+- **test_negative_values_are_converted_to_absolute()**: Validates absolute value conversion
 
-**test_non_numeric_values_converted_to_nan()**
-- Tests that invalid strings (e.g., 'invalid') are converted to NaN
-- Protects against data type errors
+#### Data Split Tests (`test_data_split.py`)
+- **TestConvertColumnTypes**: Categorical and numeric type conversions
+- **TestSplitData**: Train/valid/test splitting, proportions, reproducibility
+- **TestScaleFeatures**: MinMax scaling, value ranges, scaler fitting
+- **TestDataSplitIntegration**: Complete preprocessing pipeline flow
 
-**test_data_types_after_conversion()**
-- Verifies float columns remain float type
-- Verifies integer columns are properly typed
-- Ensures type consistency after cleaning
+#### Clean Utils Tests (`test_clean_utils.py`)
+- **TestCleanWeatherVar**: Out-of-range value handling, backfill logic
+- **TestToInt**: Float to Int64 conversion with NaN handling
+- **TestFixHour**: Hour assignment for 24/25 record scenarios
+- **TestDetectOutliers**: IQR-based outlier detection with various thresholds
 
-### Business Logic Tests
+#### Import Tests (`test_imports.py`)
+- Smoke tests for all module imports
+- Validates code can be imported without errors
 
-**test_casual_plus_registered_equals_cnt()**
-- Validates core relationship: `casual + registered = cnt`
-- Checks no negative values exist
-- Verifies all counts are integers
+### Integration Tests
 
-**test_inconsistent_counts_are_fixed()**
-- Tests correction of inconsistent count relationships
-- Ensures data cleaning properly fixes violations
+#### Pipeline Integration Tests (`test_pipeline_integration.py`)
+- **TestDataCleaningPipeline**: Multi-step cleaning pipeline validation
+- **TestDataSplitPipeline**: Complete split and scale workflow
+- **TestEndToEndPipeline**: Raw data → cleaned → splits with file I/O
+- **TestPipelineDataQuality**: Data quality checks throughout pipeline
 
-**test_negative_values_are_converted_to_absolute()**
-- Validates negative values are converted to absolute values
-- Ensures no negative counts remain after cleaning
+These tests validate:
+- Complete data flow from raw to processed
+- Data cleaning maintains relationships (casual + registered = cnt)
+- Splitting produces correct proportions (70/15/15)
+- Scaling preserves data relationships
+- No data leakage between splits
+- Output is ready for model training
+
+### API Tests
+
+#### FastAPI Endpoint Tests (`test_api.py`)
+- **TestCommonValidation**: Input validation logic
+- **TestParseModelId**: Model ID parsing (name:version format)
+- **TestAPIEndpointsWithMocking**: Predict, model info, list models (mocked)
+- **TestAPIInputValidation**: Request/response schema validation
+- **TestModelCaching**: Model caching behavior
+- **TestAPIWithRealMLflow** (optional): Tests with real MLflow server
+
+These tests validate:
+- Prediction endpoint accepts valid features
+- Invalid inputs return proper error codes (400, 422, 404)
+- Model info endpoint returns metadata
+- Model listing works correctly
+- Model caching reduces MLflow calls
+- Request/response schemas enforce data contracts
 
 ## DVC Test Stage
 
@@ -75,12 +128,21 @@ test:
   cmd: uv run pytest tests/ -v
   deps:
     - tests/test_data_cleaning.py
+    - tests/test_data_split.py
+    - tests/test_clean_utils.py
+    - tests/test_pipeline_integration.py
+    - tests/test_imports.py
     - src/data_cleaning.py
+    - src/data_split.py
+    - src/clean_utils.py
+    - pytest.ini
 ```
 
 The test stage:
 - Runs automatically when dependencies change
-- Validates data cleaning logic
+- Validates data cleaning, splitting, and preprocessing logic
+- Tests utility functions used throughout the pipeline
+- Includes integration tests for end-to-end flows
 - Integrates with the overall pipeline
 
 ## Adding New Tests
@@ -122,24 +184,51 @@ uv run pytest tests/ -v
 uv run dvc repro test
 ```
 
-## Recommended Tests to Add
+## Test Categories and Markers
 
-### Data Validation
-- Season values in [1, 2, 3, 4]
-- Hour values in [0-23]
-- Month values in [1-12]
-- Weekday values in [0-6]
-- Weather situation in [1-4]
+Tests are organized using pytest markers defined in `pytest.ini`:
 
-### Edge Cases
-- Empty DataFrames
-- All missing values in a column
-- Duplicate row handling
+- **@pytest.mark.unit**: Unit tests for individual functions
+- **@pytest.mark.integration**: Integration tests for pipeline flows
+- **@pytest.mark.api**: API endpoint tests
+- **@pytest.mark.slow**: Tests that take significant time
+- **@pytest.mark.mlflow**: Tests requiring MLflow server
+- **@pytest.mark.requires_data**: Tests requiring actual data files
 
-### Model Testing
-- Model output shapes
-- Prediction ranges
-- Model performance thresholds
+## Pytest Configuration
+
+The project uses `pytest.ini` for configuration:
+- Verbose output by default
+- Short traceback format
+- Test discovery in `tests/` directory
+- Marker validation enabled
+- Warning suppression for cleaner output
+
+## Test Coverage Summary
+
+| Category | Files | Focus Area |
+|----------|-------|------------|
+| Unit Tests | 4 files | Individual functions and modules |
+| Integration Tests | 1 file | End-to-end pipeline flows |
+| API Tests | 1 file | FastAPI endpoints and validation |
+| **Total** | **6 test files** | **100+ test cases** |
+
+### Coverage Areas
+
+The test suite covers the following areas:
+
+- Data loading and type conversion
+- Missing value handling
+- Data cleaning and validation
+- Outlier detection and removal
+- Count variable relationships (casual + registered = cnt)
+- Data splitting (train/valid/test)
+- Feature scaling (MinMaxScaler)
+- Categorical encoding (one-hot)
+- End-to-end pipeline flow
+- API request/response validation
+- Model prediction inference
+- Model caching behavior
 
 ## Test Best Practices
 
@@ -156,6 +245,46 @@ Tests run as part of the DVC pipeline, ensuring:
 - Changes don't break existing functionality
 - Pipeline reproducibility
 
+## Key Test Validations
+
+The test suite validates the following critical aspects:
+
+### 1. Preprocessing Functions
+
+The tests verify that preprocessing functions handle data correctly:
+
+- Type conversion from strings to numbers and dates
+- Missing value imputation strategies
+- Categorical variable encoding
+- Feature scaling to the [0, 1] range
+
+### 2. Data Quality
+
+Tests ensure data quality is maintained throughout the pipeline:
+
+- No infinite values in numeric columns
+- Count relationships are preserved: casual + registered = cnt
+- No negative values remain in count columns
+- All values fall within valid ranges (temp/hum in [0,1], season in [1-4], etc.)
+
+### 3. Pipeline Flow
+
+Integration tests verify the complete data flow:
+
+- Raw data is successfully transformed into cleaned data
+- Cleaned data is properly split into train/valid/test sets
+- File I/O operations work correctly
+- At least 80% of rows are retained after cleaning
+
+### 4. Model Inference
+
+API tests validate the inference endpoints:
+
+- Prediction endpoint returns valid numerical predictions
+- Input validation catches errors before they reach the model
+- Model caching reduces redundant MLflow server calls
+- Appropriate HTTP error codes are returned (400 for bad requests, 404 for missing models, 422 for validation errors, 500 for server errors)
+
 ## Debugging Test Failures
 
 ### View detailed output
@@ -168,6 +297,16 @@ uv run pytest tests/ -v -s
 uv run pytest tests/test_data_cleaning.py::test_name -v -s
 ```
 
+### Show test execution summary
+```bash
+uv run pytest tests/ -v --tb=short
+```
+
+### Run last failed tests only
+```bash
+uv run pytest --lf
+```
+
 ### Check test data
 Add print statements to see intermediate values:
 ```python
@@ -175,6 +314,25 @@ def test_example():
     result = function(data)
     print(f"Result: {result}")  # Will show with -s flag
     assert condition
+```
+
+## Running Specific Test Groups
+
+```bash
+# Run only fast tests (exclude slow tests)
+uv run pytest -m "not slow"
+
+# Run unit tests only
+uv run pytest -m unit
+
+# Run integration and API tests
+uv run pytest -m "integration or api"
+
+# Run tests for a specific module
+uv run pytest tests/test_data_split.py -v
+
+# Run tests matching pattern
+uv run pytest -k "scale" -v  # All tests with 'scale' in name
 ```
 
 
